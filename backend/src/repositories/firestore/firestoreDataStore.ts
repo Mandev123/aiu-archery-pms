@@ -298,30 +298,63 @@ export class FirestoreDataStore implements IDataStore {
 
     const hydrateParticipants = async (items: ParticipantRecord[]): Promise<ParticipantRecord[]> => {
       if (items.length === 0) return [];
-      const [univSnap, hostelSnap, roomSnap, bedSnap, allocSnap, staySnap] = await Promise.all([
+      const [univSnap, allocSnap, staySnap] = await Promise.all([
         col(COLLECTIONS.UNIVERSITIES).get(),
-        col(COLLECTIONS.HOSTELS).get(),
-        col(COLLECTIONS.ROOMS).get(),
-        col(COLLECTIONS.BEDS).get(),
         col(COLLECTIONS.ALLOCATIONS).get(),
         col(COLLECTIONS.STAYS).get(),
       ]);
       const univMap = new Map(univSnap.docs.map((d) => [d.id, d.data() as UniversityRecord]));
-      const hostelMap = new Map(hostelSnap.docs.map((d) => [d.id, d.data() as HostelRecord]));
-      const roomMap = new Map(roomSnap.docs.map((d) => [d.id, d.data() as RoomRecord]));
-      const bedMap = new Map(bedSnap.docs.map((d) => [d.id, d.data() as BedRecord]));
 
-      const allocMap = new Map<string, ParticipantRecord['allocation']>();
+      const pidSet = new Set(items.map((p) => p.id));
+      const activeAllocs: Array<NonNullable<ParticipantRecord['allocation']>> = [];
+      const hostelIds = new Set<string>();
+      const roomIds = new Set<string>();
+      const bedIds = new Set<string>();
+
       for (const d of allocSnap.docs) {
         const a = d.data() as NonNullable<ParticipantRecord['allocation']>;
-        if (a.allocationStatus === 'ALLOCATED' || a.allocationStatus === 'PENDING_CONFIRMATION') {
-          allocMap.set(a.participantId, {
-            ...a,
-            hostelName: hostelMap.get(a.hostelId)?.name ?? '',
-            roomNumber: roomMap.get(a.roomId)?.roomNumber ?? '',
-            bedNumber: a.bedId ? bedMap.get(a.bedId)?.bedNumber ?? null : null,
-          });
+        if (
+          pidSet.has(a.participantId) &&
+          (a.allocationStatus === 'ALLOCATED' || a.allocationStatus === 'PENDING_CONFIRMATION')
+        ) {
+          activeAllocs.push(a);
+          hostelIds.add(a.hostelId);
+          roomIds.add(a.roomId);
+          if (a.bedId) bedIds.add(a.bedId);
         }
+      }
+
+      // Fetch only the hostels, rooms, and beds referenced by active allocations
+      const [hostelDocs, roomDocs, bedDocs] = await Promise.all([
+        hostelIds.size > 0
+          ? db.getAll(...Array.from(hostelIds).map((id) => col(COLLECTIONS.HOSTELS).doc(id)))
+          : Promise.resolve([]),
+        roomIds.size > 0
+          ? db.getAll(...Array.from(roomIds).map((id) => col(COLLECTIONS.ROOMS).doc(id)))
+          : Promise.resolve([]),
+        bedIds.size > 0
+          ? db.getAll(...Array.from(bedIds).map((id) => col(COLLECTIONS.BEDS).doc(id)))
+          : Promise.resolve([]),
+      ]);
+
+      const hostelMap = new Map(
+        hostelDocs.filter((d) => d.exists).map((d) => [d.id, d.data() as HostelRecord])
+      );
+      const roomMap = new Map(
+        roomDocs.filter((d) => d.exists).map((d) => [d.id, d.data() as RoomRecord])
+      );
+      const bedMap = new Map(
+        bedDocs.filter((d) => d.exists).map((d) => [d.id, d.data() as BedRecord])
+      );
+
+      const allocMap = new Map<string, ParticipantRecord['allocation']>();
+      for (const a of activeAllocs) {
+        allocMap.set(a.participantId, {
+          ...a,
+          hostelName: hostelMap.get(a.hostelId)?.name ?? '',
+          roomNumber: roomMap.get(a.roomId)?.roomNumber ?? '',
+          bedNumber: a.bedId ? bedMap.get(a.bedId)?.bedNumber ?? null : null,
+        });
       }
 
       const stayMap = new Map<string, StayRecord>();
@@ -470,12 +503,16 @@ export class FirestoreDataStore implements IDataStore {
 
     const hostels: IRepositories['hostels'] = {
       async list(includeInactive = false) {
-        const snap = await col(COLLECTIONS.HOSTELS).where('deletedAt', '==', null).get();
-        const roomSnap = await col(COLLECTIONS.ROOMS).where('deletedAt', '==', null).get();
+        const [snap, allocSnap] = await Promise.all([
+          col(COLLECTIONS.HOSTELS).where('deletedAt', '==', null).get(),
+          col(COLLECTIONS.ALLOCATIONS)
+            .where('allocationStatus', 'in', ['ALLOCATED', 'PENDING_CONFIRMATION'])
+            .get(),
+        ]);
         const occupiedByHostel = new Map<string, number>();
-        for (const d of roomSnap.docs) {
-          const r = d.data() as RoomRecord;
-          occupiedByHostel.set(r.hostelId, (occupiedByHostel.get(r.hostelId) ?? 0) + r.occupiedCapacity);
+        for (const d of allocSnap.docs) {
+          const a = d.data() as { hostelId: string };
+          occupiedByHostel.set(a.hostelId, (occupiedByHostel.get(a.hostelId) ?? 0) + 1);
         }
         let items = snap.docs.map((d) => {
           const h = d.data() as HostelRecord;

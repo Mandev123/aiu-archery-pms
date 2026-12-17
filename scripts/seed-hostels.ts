@@ -7,6 +7,7 @@ import {
   type HostelType,
 } from '@aiu-pms/shared';
 import { getSqliteDb } from '../backend/src/database/sqlite.js';
+import { getFirebaseFirestore } from '../backend/src/config/firebase.js';
 import { getPrimaryDataStore } from '../backend/src/repositories/factory.js';
 
 export interface OfficialHostelSeed {
@@ -129,7 +130,116 @@ export async function seedOfficialHostels(): Promise<{
     return { hostelsCount, roomsCreated };
   }
 
-  // Firestore / generic adapter path
+  // Fast-path batched writes for Firestore (max 500 writes/batch)
+  const firestore = getFirebaseFirestore();
+  if (store.adapterName === 'firestore' && firestore) {
+    let batch = firestore.batch();
+    let opCount = 0;
+    const flushBatch = async () => {
+      if (opCount > 0) {
+        await batch.commit();
+        batch = firestore.batch();
+        opCount = 0;
+      }
+    };
+    const addOp = async (fn: (b: FirebaseFirestore.WriteBatch) => void) => {
+      fn(batch);
+      opCount++;
+      if (opCount >= 450) {
+        await flushBatch();
+      }
+    };
+
+    const repos = store.getRepos();
+    const existingHostels = await repos.hostels.list(true);
+    const byName = new Map(existingHostels.map((h) => [h.name.toLowerCase(), h]));
+
+    for (const h of TEZPUR_HOSTELS) {
+      let hostel = byName.get(h.name.toLowerCase());
+      if (!hostel) {
+        const id = uuidv4();
+        const totalRooms = h.capacity && h.capacity > 0 ? Math.ceil(h.capacity / 2) : 0;
+        const totalCap = h.capacity ?? 0;
+        hostel = {
+          id,
+          name: h.name,
+          hostelType: h.hostelType,
+          totalRooms,
+          totalCapacity: totalCap,
+          supervisorName: 'Hostel Warden',
+          supervisorContact: '+91-3712-275000',
+          isActive: true,
+          remarks:
+            h.capacity === null
+              ? 'Capacity: Unknown (pending verification)'
+              : 'Tezpur University Campus Hostel',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        };
+        await addOp((b) => b.set(firestore.collection('hostels').doc(id), hostel));
+        hostelsCount++;
+      }
+
+      if (h.capacity && h.capacity > 0) {
+        const existingRoomsSnap = await firestore
+          .collection('rooms')
+          .where('hostelId', '==', hostel.id)
+          .limit(1)
+          .get();
+        if (existingRoomsSnap.empty) {
+          const totalRoomsForHostel = Math.ceil(h.capacity / 2);
+          let remainingBeds = h.capacity;
+
+          for (let i = 0; i < totalRoomsForHostel; i++) {
+            const roomNumber = String(101 + i);
+            const cap = remainingBeds >= 2 ? 2 : 1;
+            remainingBeds -= cap;
+            const roomId = uuidv4();
+            const floor = i < 50 ? '1st Floor' : i < 120 ? '2nd Floor' : '3rd Floor';
+
+            await addOp((b) =>
+              b.set(firestore.collection('rooms').doc(roomId), {
+                id: roomId,
+                hostelId: hostel!.id,
+                roomNumber,
+                floor,
+                maxCapacity: cap,
+                occupiedCapacity: 0,
+                availabilityStatus: ROOM_AVAILABILITY_STATUSES.AVAILABLE,
+                remarks: null,
+                version: 1,
+                createdAt: now,
+                updatedAt: now,
+                deletedAt: null,
+              })
+            );
+            roomsCreated++;
+
+            for (const label of ['A', 'B'].slice(0, cap)) {
+              const bedId = uuidv4();
+              await addOp((b) =>
+                b.set(firestore.collection('beds').doc(bedId), {
+                  id: bedId,
+                  roomId,
+                  bedNumber: label,
+                  occupancyStatus: BED_OCCUPANCY_STATUSES.AVAILABLE,
+                  version: 1,
+                  createdAt: now,
+                  updatedAt: now,
+                })
+              );
+            }
+          }
+        }
+      }
+    }
+    await flushBatch();
+    return { hostelsCount, roomsCreated };
+  }
+
+  // Fallback generic adapter path
   await store.runTransaction(async (repos) => {
     for (const h of TEZPUR_HOSTELS) {
       let hostel = await repos.hostels.findByName(h.name);
