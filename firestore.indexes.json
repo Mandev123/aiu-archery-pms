@@ -1,0 +1,64 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "participants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "deletedAt", "order": "ASCENDING" },
+        { "fieldPath": "universityId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "participants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "deletedAt", "order": "ASCENDING" },
+        { "fieldPath": "participantType", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "accommodation_allocations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "allocationStatus", "order": "ASCENDING" },
+        { "fieldPath": "hostelId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "accommodation_allocations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "allocationStatus", "order": "ASCENDING" },
+        { "fieldPath": "bedId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "material_transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantId", "order": "ASCENDING" },
+        { "fieldPath": "transactionAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "correction_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "universityId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "requestedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "audit_logs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "entityType", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

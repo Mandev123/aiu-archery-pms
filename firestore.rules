@@ -1,0 +1,14 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // AIU-PMS Security Architecture:
+    // All Firestore reads and writes are strictly mediated through the authorized
+    // Node.js Express backend using Firebase Admin SDK (which bypasses client rules).
+    // Direct client-side access to Firestore is denied to guarantee RBAC,
+    // university isolation, operational authority enforcement, and append-only audit logs.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

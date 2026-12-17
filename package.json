@@ -1,0 +1,43 @@
+{
+  "name": "aiu-pms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AIU-PMS — All India Inter-University Archery Championship Participant Management System (Tezpur University)",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run build:shared && concurrently -n shared,api,web -c blue,green,magenta \"npm run dev:shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:shared": "npm run watch --workspace=shared",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "build:shared": "npm run build --workspace=shared",
+    "build": "npm run build:shared && npm run build --workspace=backend && npm run build --workspace=frontend",
+    "typecheck": "npm run build:shared && npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
+    "lint": "eslint .",
+    "test": "npm run build:shared && vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "migrate": "npm run build:shared && tsx scripts/migrate.ts",
+    "seed": "npm run build:shared && tsx scripts/seed.ts",
+    "seed:hostels": "npm run build:shared && tsx scripts/seed-hostels.ts",
+    "seed:universities": "npm run build:shared && tsx scripts/seed-universities.ts",
+    "provision:admin": "npm run build:shared && tsx scripts/provision-admin.ts",
+    "backup:db": "tsx scripts/backup-sqlite.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.51.0",
+    "@types/supertest": "^6.0.3",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "supertest": "^7.1.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^3.0.9"
+  }
+}
