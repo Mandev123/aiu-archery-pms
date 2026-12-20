@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     'AIU-PMS data store initialized'
   );
 
-  const app = createApp();
+  const app = createApp(config.frontendDir);
   const server = app.listen(config.port, config.host, () => {
     logger.info({ host: config.host, port: config.port }, 'AIU-PMS backend listening');
   });

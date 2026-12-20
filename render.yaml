@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: aiu-archery-pms
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node backend/dist/server.js
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: SKIP_INSTALL_DEPS
+        value: 'true'
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOYMENT_MODE
+        value: cloud
+      - key: FRONTEND_DIST_DIR
+        value: frontend/dist
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: VITE_API_BASE_URL
+        value: /api
+      - key: VITE_DEPLOYMENT_MODE
+        value: cloud
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SYNC_SHARED_SECRET
+        generateValue: true

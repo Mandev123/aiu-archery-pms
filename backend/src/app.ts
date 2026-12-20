@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import path from 'node:path';
 import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config/env.js';
@@ -36,7 +37,14 @@ import {
 import participantRoutes from './routes/participantRoutes.js';
 import { supervisorRoutes, universityRoutes } from './routes/universityAndSupervisorRoutes.js';
 
-export function createApp(): express.Express {
+function notFound(_req: express.Request, res: express.Response): void {
+  res.status(404).json({
+    success: false,
+    error: { code: 'NOT_FOUND', message: 'API endpoint not found' },
+  });
+}
+
+export function createApp(frontendDir?: string): express.Express {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -118,12 +126,16 @@ export function createApp(): express.Express {
   app.use('/api/sync', syncRoutes);
   app.use('/api/settings', settingsRoutes);
 
-  app.use((_req, res) => {
-    res.status(404).json({
-      success: false,
-      error: { code: 'NOT_FOUND', message: 'API endpoint not found' },
+  if (frontendDir) {
+    app.use('/api', notFound);
+    app.use(express.static(frontendDir, { index: false, redirect: false }));
+    app.get('*', (req, res, next) => {
+      if (path.extname(req.path) || !req.accepts('html')) return next();
+      res.sendFile(path.join(frontendDir, 'index.html'));
     });
-  });
+  }
+
+  app.use(notFound);
 
   app.use(errorHandler);
   return app;

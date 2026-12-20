@@ -16,6 +16,7 @@ export interface AppConfig {
   logLevel: string;
   timezone: string;
   allowedOrigins: string[];
+  frontendDir?: string;
   localServerUrl: string;
   cloudServerUrl: string;
   sqliteDbPath: string;
@@ -75,10 +76,11 @@ export function loadConfig(): AppConfig {
     host: process.env.HOST ?? '0.0.0.0',
     logLevel: process.env.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     timezone: process.env.APP_TIMEZONE ?? 'Asia/Kolkata',
-    allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:4173')
+    allowedOrigins: (process.env.ALLOWED_ORIGINS ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173,http://localhost:4173')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    frontendDir: process.env.FRONTEND_DIST_DIR ? path.resolve(process.env.FRONTEND_DIST_DIR) : undefined,
     localServerUrl: process.env.LOCAL_SERVER_URL ?? 'http://localhost:4000',
     cloudServerUrl: process.env.CLOUD_SERVER_URL ?? '',
     sqliteDbPath,
